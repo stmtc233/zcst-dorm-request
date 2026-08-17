@@ -9,6 +9,7 @@
 - 使用 HTTP/2 发送表单请求。
 - 仅当响应为 HTTP 2xx 且 JSON 中 `resultCode` 为 `0` 时判定成功。
 - 首次确认成功后自动停止创建新请求。
+- 可查询当前账号可见床位，并直接显示每张床位的 SID。
 - Cookie 默认以无回显方式输入，不写入代码或配置文件。
 - 可设置并发、请求周期、超时和最大请求次数。
 
@@ -25,7 +26,7 @@ python -m pip install -r requirements.txt
 
 ## 使用方法
 
-最小运行方式会提示输入 SID 和 Cookie：
+最小运行方式会先提示输入 Cookie，然后询问是否查询床位 SID。直接按回车默认查询；查询完成后会提示输入目标 SID 并继续选宿。输入 `n` 可跳过查询，直接输入 SID：
 
 ```powershell
 python dorm_request.py
@@ -41,7 +42,24 @@ JSESSIONID=...; token=...
 
 ### 获取 SID
 
-`SID` 是目标床位对应的 UUID，不是学号、房间号或床位显示名称。可在浏览器登录迎新系统后按 `F12` 打开开发者工具，在“网络”（Network）中找到宿舍相关请求，查看请求参数（Payload/Form Data）中的 `sid` 字段并复制其值。
+`SID` 是目标床位对应的 UUID，不是学号、房间号或床位显示名称。推荐直接使用床位查询模式：
+
+```powershell
+# 查询当前账号可见的床位，并显示每张床位对应的 SID
+python dorm_request.py --list-beds
+
+# 按楼栋和宿舍号筛选，便于定位目标床位
+python dorm_request.py --list-beds --building "梅1" --dormitory "413"
+```
+
+查询会调用学校的 `dorms.rst` 接口并自动翻页读取完整列表，输出校区、楼栋、宿舍、床位、SID 和状态，例如：
+
+```text
+[已选中] 梅园 梅1 413 室 1 号床 | SID: c493c8fe-fdae-4ff8-b6e7-addc9146af15
+[可选] 梅园 梅1 413 室 2 号床 | SID: bc9d5083-ca98-400b-964f-55aabcb7a683
+```
+
+接口中 `status: true` 表示床位已经被选择，`status: false` 表示可选。列表仅展示当前登录账号有权查看的记录。也可以在浏览器登录迎新系统后按 `F12` 打开开发者工具，在“网络”（Network）中找到宿舍相关请求，查看请求参数（Payload/Form Data）中的 `sid` 字段。
 
 请只查看和使用本人账号有权访问的请求，不要在截图、Issue 或提交记录中暴露 SID、Cookie 或其他账号信息。
 
@@ -88,6 +106,13 @@ python dorm_request.py --sid "你的 SID" --workers 2 --interval 0.4
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--url` | 学校宿舍接口 | 请求地址 |
+| `--list-beds` | 关闭 | 查询床位并输出 SID，然后继续选宿 |
+| `--beds-url` | 学校床位列表接口 | 查询床位的接口地址 |
+| `--campus` | 空 | 按校区查询床位 |
+| `--building` | 空 | 按楼栋查询床位 |
+| `--dormitory` | 空 | 按宿舍号查询床位 |
+| `--bed` | 空 | 按床位号查询床位 |
+| `--choose-dorm-status` | 空 | 床位列表接口的 `chooseDormStatus` 参数 |
 | `--sid` | 交互输入 | 床位或宿舍记录对应的 SID |
 | `--cookie` | 交互输入 | 浏览器 Cookie，不建议作为命令行参数传入 |
 | `--workers` | `2` | 并发数，范围 1-10 |
@@ -102,4 +127,4 @@ python dorm_request.py --sid "你的 SID" --workers 2 --interval 0.4
 python -m unittest -v
 ```
 
-测试覆盖成功业务码、HTTP 200 的业务失败、非 JSON 响应和额外成功文本校验。
+测试覆盖成功业务码、HTTP 200 的业务失败、非 JSON 响应、额外成功文本校验和床位列表响应解析。
